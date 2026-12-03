@@ -6,7 +6,6 @@ import '../about_oman.dart';
 import '../about_us.dart';
 import '../app_settings.dart';
 import '../all_feedback.dart';
-import '../booking.dart';
 import '../events.dart';
 import '../explore.dart';
 import '../help_support.dart';
@@ -151,12 +150,6 @@ class AppNavigationDrawer extends StatelessWidget {
                 onTap: () => _openPage(context, const EventsPage()),
               ),
               _businessOwnerItem(context),
-              _item(
-                context,
-                icon: Icons.confirmation_number,
-                title: AppSettings.instance.isArabic ? 'حجوزاتي' : 'My Bookings',
-                onTap: () => _openPage(context, const MyBookingsPage()),
-              ),
               _item(
                 context,
                 icon: Icons.forum,

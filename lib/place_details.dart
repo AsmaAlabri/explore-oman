@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'app_settings.dart';
 import 'event_reminders.dart';
 import 'feedback_page.dart';
 import 'l10n/app_strings.dart';
 import 'nearby_actions.dart';
-import 'booking.dart';
+import 'package:firebase_database/firebase_database.dart';
 import 'reviews.dart';
 import 'view_tracker.dart';
 import 'widgets/app_scaffold.dart';
@@ -243,7 +244,7 @@ class PlaceDetailsPage extends StatelessWidget {
               ),
             ),
             if (trackType == 'event' && trackId != null)
-              BookingSection(type: 'event', id: trackId!, name: name),
+              _EventDetailsCard(id: trackId!),
             if (trackType != null && trackId != null) ...[
               const SizedBox(height: 20),
               ReviewsSection(type: trackType!, id: trackId!, name: name),
@@ -267,6 +268,107 @@ class PlaceDetailsPage extends StatelessWidget {
         ),
       ),
       child: Icon(icon, color: Colors.white70, size: 64),
+    );
+  }
+}
+
+/// Date / time / venue / fee / capacity of an event, read live from
+/// events/<id>. Shown only when the admin filled those fields in.
+class _EventDetailsCard extends StatelessWidget {
+  const _EventDetailsCard({required this.id});
+
+  final String id;
+
+  Widget _row(BuildContext context, IconData icon, String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: Colors.brown),
+          const SizedBox(width: 8),
+          Text('$label: ',
+              style: TextStyle(
+                  fontWeight: FontWeight.bold, color: context.primaryTextColor)),
+          Expanded(
+            child: Text(value, style: TextStyle(color: context.primaryTextColor)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ar = AppSettings.instance.isArabic;
+    String t(String en, String arText) => ar ? arText : en;
+
+    return StreamBuilder<DatabaseEvent>(
+      stream: FirebaseDatabase.instance.ref('events/$id').onValue,
+      builder: (context, snap) {
+        final m = snap.data?.snapshot.value;
+        if (m is! Map) return const SizedBox.shrink();
+
+        String? s(Object? v) {
+          final x = v?.toString().trim();
+          return (x == null || x.isEmpty) ? null : x;
+        }
+
+        final start = s(m['startDate']);
+        final end = s(m['endDate']);
+        final st = s(m['startTime']);
+        final et = s(m['endTime']);
+        final venue = ar
+            ? (s(m['venue_ar']) ?? s(m['venue_en']))
+            : s(m['venue_en']);
+        final fee = m['fee'] is num ? (m['fee'] as num).toDouble() : 0.0;
+        final max =
+            m['maxParticipants'] is num ? (m['maxParticipants'] as num).toInt() : 0;
+
+        if (start == null && st == null && venue == null && fee == 0 && max == 0) {
+          return const SizedBox.shrink();
+        }
+
+        final dates = start == null
+            ? null
+            : (end == null || end == start ? start : '$start → $end');
+        final times = st == null ? null : (et == null ? st : '$st - $et');
+        final isDark = context.isDark;
+
+        return Container(
+          width: double.infinity,
+          margin: const EdgeInsets.only(top: 12),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+                color: isDark ? Colors.white24 : Colors.brown.shade100),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(t('Event details', 'تفاصيل الفعالية'),
+                  style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                      color: context.primaryTextColor)),
+              const SizedBox(height: 8),
+              if (dates != null)
+                _row(context, Icons.calendar_today, t('Date', 'التاريخ'), dates),
+              if (times != null)
+                _row(context, Icons.access_time, t('Time', 'الوقت'), times),
+              if (venue != null)
+                _row(context, Icons.place, t('Venue', 'المكان'), venue),
+              _row(context, Icons.sell, t('Fee', 'الرسوم'),
+                  fee <= 0 ? t('Free', 'مجاني') : 'OMR ${fee.toStringAsFixed(3)}'),
+              if (max > 0)
+                _row(context, Icons.groups, t('Max participants', 'الحد الأقصى للمشاركين'),
+                    '$max'),
+            ],
+          ),
+        );
+      },
     );
   }
 }

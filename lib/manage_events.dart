@@ -1,7 +1,6 @@
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 
-import 'booking.dart';
 import 'events.dart';
 import 'place_icons.dart';
 
@@ -96,20 +95,6 @@ class ManageEventsPage extends StatelessWidget {
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      IconButton(
-                        tooltip: 'Bookings',
-                        icon: const Icon(Icons.confirmation_number_outlined,
-                            color: Colors.brown),
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => EventBookingsPage(
-                                  id: e.id, name: e.nameEn),
-                            ),
-                          );
-                        },
-                      ),
                       IconButton(
                         icon: const Icon(Icons.edit, color: Colors.brown),
                         onPressed: () {
