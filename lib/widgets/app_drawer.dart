@@ -6,6 +6,9 @@ import '../about_oman.dart';
 import '../about_us.dart';
 import '../app_settings.dart';
 import '../all_feedback.dart';
+import '../chatbot.dart';
+import '../qr_scanner.dart';
+import '../recommendations.dart';
 import '../events.dart';
 import '../explore.dart';
 import '../help_support.dart';
@@ -150,6 +153,30 @@ class AppNavigationDrawer extends StatelessWidget {
                 onTap: () => _openPage(context, const EventsPage()),
               ),
               _businessOwnerItem(context),
+              _item(
+                context,
+                icon: Icons.auto_awesome,
+                title: AppSettings.instance.isArabic ? 'مقترحات لك' : 'Recommended',
+                onTap: () => _openPage(context, const RecommendedPage()),
+              ),
+              _item(
+                context,
+                icon: Icons.qr_code_scanner,
+                title: AppSettings.instance.isArabic ? 'ماسح الرموز' : 'QR Scanner',
+                onTap: () => _openPage(context, const QrScannerPage()),
+              ),
+              _item(
+                context,
+                icon: Icons.view_in_ar,
+                title: AppSettings.instance.isArabic ? 'الواقع المعزز' : 'AR View',
+                onTap: () => _openPage(context, const ArViewPage()),
+              ),
+              _item(
+                context,
+                icon: Icons.smart_toy,
+                title: AppSettings.instance.isArabic ? 'المساعد' : 'Assistant',
+                onTap: () => _openPage(context, const AssistantPage()),
+              ),
               _item(
                 context,
                 icon: Icons.forum,

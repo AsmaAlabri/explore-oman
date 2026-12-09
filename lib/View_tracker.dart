@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 
@@ -31,6 +32,13 @@ Future<void> trackView({
       'name': name,
       'last': ServerValue.timestamp,
     });
+    // Remember what this tourist looked at (used by the recommendations).
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid != null && (type == 'destination' || type == 'event')) {
+      await db
+          .ref('users/$uid/viewed/${type}_$id')
+          .set(ServerValue.timestamp);
+    }
     await ref.child('count').runTransaction((value) {
       final current = value is int ? value : 0;
       return Transaction.success(current + 1);
