@@ -1,9 +1,11 @@
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'app_settings.dart';
 import 'business.dart';
 import 'filter_bar.dart';
+import 'favorites.dart';
 import 'l10n/app_strings.dart';
 import 'place_details.dart';
 import 'place_icons.dart';
@@ -293,6 +295,9 @@ class _EventsPageState extends State<EventsPage> {
   String? _location;
   String? _type;
   bool _filtersOpen = false;
+  bool _showPast = false;
+  DateTime? _from;
+  DateTime? _to;
 
   // Note: seeding the original events is done from the Admin Dashboard
   // (see admin_home.dart), not here. Tourist accounts only have read
@@ -303,6 +308,65 @@ class _EventsPageState extends State<EventsPage> {
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  static String _two(int n) => n.toString().padLeft(2, '0');
+  static String _dateStr(DateTime d) => '${d.year}-${_two(d.month)}-${_two(d.day)}';
+  static String _todayStr() => _dateStr(DateTime.now());
+
+  Future<void> _pickDate(bool isFrom) async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: (isFrom ? _from : _to) ?? now,
+      firstDate: DateTime(now.year - 1),
+      lastDate: DateTime(now.year + 5),
+    );
+    if (picked != null) {
+      setState(() => isFrom ? _from = picked : _to = picked);
+    }
+  }
+
+  Widget _buildDateFilters(BuildContext context) {
+    final ar = AppSettings.instance.isArabic;
+    String t(String en, String arText) => ar ? arText : en;
+    final hasAny = _from != null || _to != null || _showPast;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          ActionChip(
+            avatar: const Icon(Icons.calendar_today, size: 16),
+            label: Text(_from == null
+                ? t('From date', 'من تاريخ')
+                : _dateStr(_from!)),
+            onPressed: () => _pickDate(true),
+          ),
+          ActionChip(
+            avatar: const Icon(Icons.calendar_today, size: 16),
+            label: Text(_to == null ? t('To date', 'إلى تاريخ') : _dateStr(_to!)),
+            onPressed: () => _pickDate(false),
+          ),
+          FilterChip(
+            label: Text(t('Show past events', 'عرض الفعاليات السابقة')),
+            selected: _showPast,
+            onSelected: (v) => setState(() => _showPast = v),
+          ),
+          if (hasAny)
+            TextButton(
+              onPressed: () => setState(() {
+                _from = null;
+                _to = null;
+                _showPast = false;
+              }),
+              child: Text(t('Clear', 'مسح')),
+            ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -353,7 +417,11 @@ class _EventsPageState extends State<EventsPage> {
                     const SizedBox(width: 8),
                     FilterToggleButton(
                       isOpen: _filtersOpen,
-                      hasActiveFilter: _location != null || _type != null,
+                      hasActiveFilter: _location != null ||
+                          _type != null ||
+                          _from != null ||
+                          _to != null ||
+                          _showPast,
                       onTap: () =>
                           setState(() => _filtersOpen = !_filtersOpen),
                     ),
@@ -439,6 +507,25 @@ class _EventsPageState extends State<EventsPage> {
                               item.iconKey != activeType) {
                             return false;
                           }
+                          final ev = item.event;
+                          if (ev != null) {
+                            final last = ev.endDate ?? ev.startDate;
+                            if (!_showPast &&
+                                last != null &&
+                                last.compareTo(_todayStr()) < 0) {
+                              return false;
+                            }
+                            final start = ev.startDate;
+                            if (start != null) {
+                              if (_from != null &&
+                                  (ev.endDate ?? start).compareTo(_dateStr(_from!)) < 0) {
+                                return false;
+                              }
+                              if (_to != null && start.compareTo(_dateStr(_to!)) > 0) {
+                                return false;
+                              }
+                            }
+                          }
                           if (_query.isEmpty) return true;
                           final q = _query.toLowerCase();
                           return item.name(arabic).toLowerCase().contains(q) ||
@@ -453,26 +540,15 @@ class _EventsPageState extends State<EventsPage> {
                           message: tr('no_events_match'),
                         );
 
-                        final grid = GridView.builder(
-                          padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-                          gridDelegate:
-                              const SliverGridDelegateWithMaxCrossAxisExtent(
-                            maxCrossAxisExtent: 200,
-                            mainAxisSpacing: 12,
-                            crossAxisSpacing: 12,
-                            childAspectRatio: 0.65,
-                          ),
+                        final grid = ListView.builder(
+                          padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
                           itemCount: filtered.length,
                           itemBuilder: (context, index) {
                             final item = filtered[index];
-                            return PlaceCard(
-                              name: item.name(arabic),
-                              location: item.location(arabic),
-                              description: item.description(arabic),
-                              icon: item.icon,
-                              imageAsset: item.imageAsset,
-                              imageUrl: item.imageUrl,
-                              onExplore: () {
+                            return _EventCard(
+                              item: item,
+                              arabic: arabic,
+                              onOpen: () {
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(
@@ -512,6 +588,7 @@ class _EventsPageState extends State<EventsPage> {
                                   onChanged: (v) => setState(() => _type = v),
                                 ),
                               ),
+                            if (_filtersOpen) _buildDateFilters(context),
                             const SizedBox(height: 6),
                             Expanded(child: filtered.isEmpty ? empty : grid),
                           ],
@@ -554,6 +631,9 @@ class _EventOrBusiness {
   String get trackId => event?.id ?? business!.id;
   String get trackName => event?.nameEn ?? business!.name;
   String? get imageAsset => event?.imageAsset;
+  String? get startDate => event?.startDate;
+  String? get endDate => event?.endDate;
+  double get fee => event?.fee ?? 0;
   String? get imageUrl => event?.imageUrl ?? business?.imageUrl;
 
   List<String> infoLines(bool arabic) {
@@ -563,5 +643,324 @@ class _EventOrBusiness {
       'Local business',
       if (b.phone.isNotEmpty) 'Phone: ${b.phone}',
     ];
+  }
+}
+
+const _monthsEn = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+const _monthsAr = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+
+/// One event / local-business card: photo, date badge, Free/Paid tag,
+/// title, venue and an "add to calendar" shortcut.
+class _EventCard extends StatelessWidget {
+  const _EventCard({
+    required this.item,
+    required this.arabic,
+    required this.onOpen,
+  });
+
+  final _EventOrBusiness item;
+  final bool arabic;
+  final VoidCallback onOpen;
+
+  String _t(String en, String ar) => arabic ? ar : en;
+
+  Future<void> _addToCalendar(BuildContext context) async {
+    final ev = item.event;
+    final start = ev?.startDate;
+    if (ev == null || start == null) return;
+    final s = DateTime.tryParse(start);
+    if (s == null) return;
+    final e = DateTime.tryParse(ev.endDate ?? start) ?? s;
+
+    String d(DateTime x) =>
+        '${x.year}${x.month.toString().padLeft(2, '0')}${x.day.toString().padLeft(2, '0')}';
+    String t(DateTime day, String? hhmm) {
+      final p = (hhmm ?? '').split(':');
+      final h = p.length == 2 ? int.tryParse(p[0]) ?? 0 : 0;
+      final m = p.length == 2 ? int.tryParse(p[1]) ?? 0 : 0;
+      return '${d(day)}T${h.toString().padLeft(2, '0')}${m.toString().padLeft(2, '0')}00';
+    }
+
+    final String dates;
+    if (ev.startTime != null && ev.endTime != null) {
+      dates = '${t(s, ev.startTime)}/${t(e, ev.endTime)}';
+    } else {
+      dates = '${d(s)}/${d(e.add(const Duration(days: 1)))}'; // all-day
+    }
+
+    final venue = ev.venueEn.isNotEmpty ? ev.venueEn : ev.locationEn;
+    final url = Uri.https('calendar.google.com', '/calendar/render', {
+      'action': 'TEMPLATE',
+      'text': ev.nameEn,
+      'dates': dates,
+      'location': '$venue, Oman',
+      'details': ev.descriptionEn,
+    });
+    final ok = await launchUrl(url, mode: LaunchMode.externalApplication);
+    if (!ok && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_t('Could not open the calendar.', 'تعذر فتح التقويم.'))),
+      );
+    }
+  }
+
+  Widget _image() {
+    Widget placeholder() => Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [Colors.brown[300]!, Colors.brown[700]!],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+          child: Icon(item.icon, color: Colors.white70, size: 48),
+        );
+    final url = item.imageUrl;
+    if (url != null && url.isNotEmpty) {
+      return Image.network(url,
+          fit: BoxFit.cover, errorBuilder: (_, __, ___) => placeholder());
+    }
+    if (item.imageAsset != null) {
+      return Image.asset(item.imageAsset!,
+          fit: BoxFit.cover, errorBuilder: (_, __, ___) => placeholder());
+    }
+    return placeholder();
+  }
+
+  Widget _tag(String text, Color bg) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(text,
+            style: const TextStyle(
+                color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.bold)),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final ev = item.event;
+    final start = ev?.startDate != null ? DateTime.tryParse(ev!.startDate!) : null;
+    final isEvent = ev != null;
+    final venue = ev != null && (arabic ? ev.venueAr : ev.venueEn).isNotEmpty
+        ? (arabic ? ev.venueAr : ev.venueEn)
+        : item.location(arabic);
+
+    final timeLine = ev?.startTime != null
+        ? (ev!.endTime != null ? '${ev.startTime} - ${ev.endTime}' : ev.startTime!)
+        : null;
+
+    return GestureDetector(
+      onTap: onOpen,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 16),
+        decoration: BoxDecoration(
+          color: context.surfaceColor,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.10),
+              blurRadius: 12,
+              offset: const Offset(0, 5),
+            ),
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AspectRatio(
+              aspectRatio: 16 / 9,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  _image(),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    height: 56,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Colors.transparent, Colors.black.withOpacity(0.4)],
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (start != null)
+                    PositionedDirectional(
+                      top: 12,
+                      start: 12,
+                      child: Container(
+                        width: 54,
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.2),
+                              blurRadius: 6,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          children: [
+                            Text(
+                              '${start.day}',
+                              style: TextStyle(
+                                fontSize: 20,
+                                height: 1.1,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.brown[800],
+                              ),
+                            ),
+                            Text(
+                              (arabic ? _monthsAr : _monthsEn)[start.month - 1],
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.brown[600],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  PositionedDirectional(
+                    bottom: 10,
+                    end: 10,
+                    child: FavoriteStar(type: item.trackType, id: item.trackId),
+                  ),
+                  PositionedDirectional(
+                    top: 12,
+                    end: 12,
+                    child: isEvent
+                        ? _tag(
+                            item.fee > 0 ? _t('Paid', 'مدفوع') : _t('Free', 'مجاني'),
+                            item.fee > 0 ? Colors.brown.shade700 : Colors.green.shade700,
+                          )
+                        : _tag(_t('Local business', 'عمل محلي'), Colors.brown.shade600),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+              child: Text(
+                item.name(arabic),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: context.primaryTextColor,
+                ),
+              ),
+            ),
+            if (venue.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+                child: Row(
+                  children: [
+                    const Icon(Icons.location_on, size: 16, color: AppColors.pinMaroon),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        venue,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          color: AppColors.pinMaroon,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            if (timeLine != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                child: Row(
+                  children: [
+                    Icon(Icons.access_time, size: 16, color: context.secondaryTextColor),
+                    const SizedBox(width: 4),
+                    Text(timeLine,
+                        style: TextStyle(fontSize: 13, color: context.secondaryTextColor)),
+                    if (ev?.endDate != null && ev!.endDate != ev.startDate) ...[
+                      const SizedBox(width: 10),
+                      Text('→ ${ev.endDate}',
+                          style: TextStyle(fontSize: 13, color: context.secondaryTextColor)),
+                    ],
+                  ],
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Text(
+                item.description(arabic),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  height: 1.35,
+                  color: context.secondaryTextColor,
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 42,
+                      child: ElevatedButton(
+                        onPressed: onOpen,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.explorRed,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: Text(tr('e_explore_more'),
+                            style: const TextStyle(
+                                fontSize: 14, fontWeight: FontWeight.bold)),
+                      ),
+                    ),
+                  ),
+                  if (start != null) ...[
+                    const SizedBox(width: 10),
+                    SizedBox(
+                      width: 42,
+                      height: 42,
+                      child: OutlinedButton(
+                        onPressed: () => _addToCalendar(context),
+                        style: OutlinedButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          side: BorderSide(color: Colors.brown.shade300),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: Icon(Icons.event_available, color: Colors.brown[700]),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

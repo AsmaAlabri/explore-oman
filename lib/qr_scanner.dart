@@ -28,10 +28,14 @@ class _QrScannerPageState extends State<QrScannerPage> {
   final TextEditingController _manual = TextEditingController();
   bool _busy = false;
   bool _admin = false;
+  List<Landmark> _landmarks = [];
 
   @override
   void initState() {
     super.initState();
+    loadLandmarks().then((v) {
+      if (mounted) setState(() => _landmarks = v);
+    });
     isCurrentUserAdmin().then((v) {
       if (mounted) setState(() => _admin = v);
     });
@@ -119,13 +123,26 @@ class _QrScannerPageState extends State<QrScannerPage> {
                         }
                       },
                     ),
-                    Center(
-                      child: Container(
-                        width: 200,
-                        height: 200,
-                        decoration: BoxDecoration(
-                          border: Border.all(color: Colors.white, width: 3),
-                          borderRadius: BorderRadius.circular(18),
+                    Positioned.fill(
+                      child: CustomPaint(painter: _ScanFramePainter()),
+                    ),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 12,
+                      child: Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: Colors.black54,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            _t('Align the QR code inside the frame',
+                                'ضع رمز QR داخل الإطار'),
+                            style: const TextStyle(color: Colors.white, fontSize: 12.5),
+                          ),
                         ),
                       ),
                     ),
@@ -133,6 +150,30 @@ class _QrScannerPageState extends State<QrScannerPage> {
                 ),
               ),
             ),
+            if (_landmarks.isNotEmpty) ...[
+              const SizedBox(height: 20),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  _t('Landmarks to discover', 'معالم لتكتشفها'),
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold),
+                ),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 150,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _landmarks.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 12),
+                  itemBuilder: (_, i) =>
+                      _LandmarkTile(landmark: _landmarks[i], onTap: _open),
+                ),
+              ),
+            ],
             const SizedBox(height: 18),
             Container(
               padding: const EdgeInsets.all(14),
@@ -283,6 +324,21 @@ class _ArViewPageState extends State<ArViewPage> {
               if (markerVisible && pts.length >= 4)
                 CustomPaint(painter: _MarkerPainter(pts)),
 
+              // Label that floats on top of the marker (the AR overlay).
+              if (markerVisible && pts.length >= 4 && _active != null)
+                Builder(builder: (_) {
+                  final minY = pts.map((p) => p.dy).reduce((a, b) => a < b ? a : b);
+                  final cx = pts.map((p) => p.dx).reduce((a, b) => a + b) / pts.length;
+                  final left = (cx - 100).clamp(8.0, size.width - 208.0).toDouble();
+                  final top = (minY - 178).clamp(64.0, size.height - 250.0).toDouble();
+                  return Positioned(
+                    left: left,
+                    top: top,
+                    width: 200,
+                    child: _ArLabel(landmark: _active!),
+                  );
+                }),
+
               // Landmark chips (demo mode / no camera).
               Positioned(
                 top: 8,
@@ -410,7 +466,7 @@ class _ArCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             landmark.history(ar),
-            maxLines: 4,
+            maxLines: 3,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.4),
           ),
@@ -447,6 +503,58 @@ class _ArCard extends StatelessWidget {
   }
 }
 
+class _ArLabel extends StatelessWidget {
+  const _ArLabel({required this.landmark});
+  final Landmark landmark;
+
+  @override
+  Widget build(BuildContext context) {
+    final ar = AppSettings.instance.isArabic;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: Colors.black.withOpacity(0.75),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: Colors.amber, width: 2),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              LandmarkPhoto(landmark: landmark, height: 90, radius: 10),
+              const SizedBox(height: 6),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.place, color: Colors.amber, size: 18),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      landmark.name(ar),
+                      maxLines: 2,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15),
+                    ),
+                  ),
+                ],
+              ),
+              if (landmark.year(ar).isNotEmpty)
+                Text(landmark.year(ar),
+                    style: const TextStyle(color: Colors.amber, fontSize: 12)),
+            ],
+          ),
+        ),
+        const Icon(Icons.arrow_drop_down, color: Colors.amber, size: 30),
+      ],
+    );
+  }
+}
+
 class _MarkerPainter extends CustomPainter {
   _MarkerPainter(this.pts);
   final List<Offset> pts;
@@ -462,9 +570,118 @@ class _MarkerPainter extends CustomPainter {
       path.lineTo(p.dx, p.dy);
     }
     path.close();
+    canvas.drawPath(
+        path,
+        Paint()
+          ..color = Colors.amber.withOpacity(0.25)
+          ..style = PaintingStyle.fill);
     canvas.drawPath(path, paint);
   }
 
   @override
   bool shouldRepaint(covariant _MarkerPainter old) => old.pts != pts;
+}
+/// Photo card of a landmark: tapping it opens the landmark (same as a scan).
+class _LandmarkTile extends StatelessWidget {
+  const _LandmarkTile({required this.landmark, required this.onTap});
+
+  final Landmark landmark;
+  final Future<void> Function(String) onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ar = AppSettings.instance.isArabic;
+    return GestureDetector(
+      onTap: () => onTap(landmark.payload),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: SizedBox(
+          width: 150,
+          height: 150,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [Colors.brown.shade400, Colors.brown.shade800],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                ),
+                child: const Icon(Icons.account_balance,
+                    color: Colors.white24, size: 48),
+              ),
+              LandmarkPhoto(landmark: landmark, height: 150, radius: 0),
+              Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Colors.transparent, Colors.black.withOpacity(0.8)],
+                    stops: const [0.45, 1],
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 10,
+                right: 10,
+                bottom: 10,
+                child: Text(
+                  landmark.name(ar),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14),
+                ),
+              ),
+              Positioned(
+                top: 8,
+                right: 8,
+                child: Container(
+                  padding: const EdgeInsets.all(5),
+                  decoration: const BoxDecoration(
+                      color: Colors.black54, shape: BoxShape.circle),
+                  child: const Icon(Icons.qr_code_2, color: Colors.white, size: 16),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Corner brackets drawn over the camera, like a real scanner.
+class _ScanFramePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final side = size.shortestSide * 0.62;
+    final r = Rect.fromCenter(
+        center: size.center(Offset.zero), width: side, height: side);
+    final p = Paint()
+      ..color = Colors.amber
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 5
+      ..strokeCap = StrokeCap.round;
+    const l = 32.0;
+    // top-left
+    canvas.drawLine(r.topLeft, r.topLeft + const Offset(l, 0), p);
+    canvas.drawLine(r.topLeft, r.topLeft + const Offset(0, l), p);
+    // top-right
+    canvas.drawLine(r.topRight, r.topRight + const Offset(-l, 0), p);
+    canvas.drawLine(r.topRight, r.topRight + const Offset(0, l), p);
+    // bottom-left
+    canvas.drawLine(r.bottomLeft, r.bottomLeft + const Offset(l, 0), p);
+    canvas.drawLine(r.bottomLeft, r.bottomLeft + const Offset(0, -l), p);
+    // bottom-right
+    canvas.drawLine(r.bottomRight, r.bottomRight + const Offset(-l, 0), p);
+    canvas.drawLine(r.bottomRight, r.bottomRight + const Offset(0, -l), p);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter old) => false;
 }

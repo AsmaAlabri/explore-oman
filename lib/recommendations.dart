@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import 'app_settings.dart';
 import 'events.dart';
+import 'favorites.dart';
 import 'explore.dart';
 import 'place_details.dart';
 import 'reviews.dart';
@@ -31,6 +32,8 @@ String _t(String en, String ar) => AppSettings.instance.isArabic ? ar : en;
 //
 // Items the tourist already viewed are pushed to the end, so the list
 // is made of NEW suggestions. Past events are never recommended.
+// Places the tourist starred as FAVOURITES are shown first (+0.6) and count
+// double when learning what the tourist likes.
 // ---------------------------------------------------------------------
 class Recommendation {
   Recommendation({
@@ -50,6 +53,7 @@ class Recommendation {
     required this.reasonEn,
     required this.reasonAr,
     required this.open,
+    this.favorite = false,
   });
 
   final String type; // 'destination' or 'event'
@@ -68,6 +72,7 @@ class Recommendation {
   final String reasonEn;
   final String reasonAr;
   final void Function(BuildContext) open;
+  final bool favorite;
 
   String name(bool ar) => ar ? nameAr : nameEn;
   String location(bool ar) => ar ? locationAr : locationEn;
@@ -80,7 +85,10 @@ String _today() {
   return '${d.year}-${two(d.month)}-${two(d.day)}';
 }
 
-Future<List<Recommendation>> computeRecommendations({int limit = 6}) async {
+Future<List<Recommendation>> computeRecommendations({
+  int limit = 6,
+  bool favoritesOnly = false,
+}) async {
   final db = FirebaseDatabase.instance;
   final uid = FirebaseAuth.instance.currentUser?.uid;
 
@@ -89,6 +97,7 @@ Future<List<Recommendation>> computeRecommendations({int limit = 6}) async {
     db.ref('events').get(),
     db.ref('reviews').get(),
     if (uid != null) db.ref('users/$uid/viewed').get(),
+    if (uid != null) db.ref('users/$uid/favorites').get(),
   ]);
 
   final dests = <Destination>[];
@@ -111,8 +120,13 @@ Future<List<Recommendation>> computeRecommendations({int limit = 6}) async {
     viewed.addAll((results[3].value as Map).keys.map((k) => k.toString()));
   }
 
-  // Items the tourist rated 4 or more also count as "liked".
-  final liked = <String>{...viewed};
+  final favs = <String>{};
+  if (uid != null && results.length > 4 && results[4].value is Map) {
+    favs.addAll((results[4].value as Map).keys.map((k) => k.toString()));
+  }
+
+  // Items the tourist viewed, starred (favourite) or rated 4+ are "liked".
+  final liked = <String>{...viewed, ...favs};
   for (final e in reviews.entries) {
     final perUser = e.value;
     if (uid != null && perUser is Map && perUser[uid] is Map) {
@@ -137,18 +151,20 @@ Future<List<Recommendation>> computeRecommendations({int limit = 6}) async {
   var historyTotal = 0;
   for (final d in dests) {
     if (liked.contains('destination_${d.id}')) {
-      catCount[d.iconKey] = (catCount[d.iconKey] ?? 0) + 1;
+      final w = favs.contains('destination_${d.id}') ? 2 : 1; // favourites count double
+      catCount[d.iconKey] = (catCount[d.iconKey] ?? 0) + w;
       final loc = d.locationEn.trim().toLowerCase();
-      locCount[loc] = (locCount[loc] ?? 0) + 1;
-      historyTotal++;
+      locCount[loc] = (locCount[loc] ?? 0) + w;
+      historyTotal += w;
     }
   }
   for (final e in events) {
     if (liked.contains('event_${e.id}')) {
-      catCount[e.iconKey] = (catCount[e.iconKey] ?? 0) + 1;
+      final w = favs.contains('event_${e.id}') ? 2 : 1;
+      catCount[e.iconKey] = (catCount[e.iconKey] ?? 0) + w;
       final loc = e.locationEn.trim().toLowerCase();
-      locCount[loc] = (locCount[loc] ?? 0) + 1;
-      historyTotal++;
+      locCount[loc] = (locCount[loc] ?? 0) + w;
+      historyTotal += w;
     }
   }
   final hasHistory = historyTotal > 0;
@@ -192,8 +208,14 @@ Future<List<Recommendation>> computeRecommendations({int limit = 6}) async {
     final s = statsFor(key);
     var aff = 0.0;
     var sc = score(key, d.iconKey, d.locationEn, s, onAffinity: (a) => aff = a);
-    if (viewed.contains(key)) sc -= 1; // push already-seen items down
+    final isFav = favs.contains(key);
+    if (isFav) {
+      sc += 0.6; // the tourist starred it: show it first
+    } else if (viewed.contains(key)) {
+      sc -= 1; // push already-seen items down
+    }
     out.add(Recommendation(
+      favorite: isFav,
       type: 'destination',
       id: d.id,
       nameEn: d.nameEn,
@@ -207,8 +229,8 @@ Future<List<Recommendation>> computeRecommendations({int limit = 6}) async {
       score: sc,
       average: s.average,
       count: s.count,
-      reasonEn: reasonEn(aff, s),
-      reasonAr: reasonAr(aff, s),
+      reasonEn: isFav ? 'Your favourite ⭐' : reasonEn(aff, s),
+      reasonAr: isFav ? 'من مفضلتك ⭐' : reasonAr(aff, s),
       open: (context) {
         final ar = AppSettings.instance.isArabic;
         Navigator.push(
@@ -238,8 +260,14 @@ Future<List<Recommendation>> computeRecommendations({int limit = 6}) async {
     final s = statsFor(key);
     var aff = 0.0;
     var sc = score(key, e.iconKey, e.locationEn, s, onAffinity: (a) => aff = a);
-    if (viewed.contains(key)) sc -= 1;
+    final isFav = favs.contains(key);
+    if (isFav) {
+      sc += 0.6;
+    } else if (viewed.contains(key)) {
+      sc -= 1;
+    }
     out.add(Recommendation(
+      favorite: isFav,
       type: 'event',
       id: e.id,
       nameEn: e.nameEn,
@@ -253,8 +281,8 @@ Future<List<Recommendation>> computeRecommendations({int limit = 6}) async {
       score: sc,
       average: s.average,
       count: s.count,
-      reasonEn: reasonEn(aff, s),
-      reasonAr: reasonAr(aff, s),
+      reasonEn: isFav ? 'Your favourite ⭐' : reasonEn(aff, s),
+      reasonAr: isFav ? 'من مفضلتك ⭐' : reasonAr(aff, s),
       open: (context) {
         final ar = AppSettings.instance.isArabic;
         Navigator.push(
@@ -278,6 +306,7 @@ Future<List<Recommendation>> computeRecommendations({int limit = 6}) async {
   }
 
   out.sort((a, b) => b.score.compareTo(a.score));
+  if (favoritesOnly) return out.where((x) => x.favorite).take(limit).toList();
   return out.take(limit).toList();
 }
 
@@ -343,6 +372,11 @@ class RecommendationCard extends StatelessWidget {
             Stack(
               children: [
                 _thumb(rec, height: 110),
+                PositionedDirectional(
+                  top: 6,
+                  end: 6,
+                  child: FavoriteStar(type: rec.type, id: rec.id, size: 18),
+                ),
                 Positioned(
                   top: 8,
                   left: 8,

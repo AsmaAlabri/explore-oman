@@ -1,6 +1,9 @@
+import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 
 import '../help_support.dart';
+import '../favorites.dart';
+import '../reviews.dart';
 import '../l10n/app_strings.dart';
 import 'app_drawer.dart';
 
@@ -70,6 +73,15 @@ class AppScaffold extends StatelessWidget {
       drawer: showBackButton ? null : AppNavigationDrawer(),
       appBar: AppBar(
         backgroundColor: Colors.brown,
+        flexibleSpace: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [Colors.brown.shade600, Colors.brown.shade900],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+        ),
         title: Text(title),
         centerTitle: true,
         actions: actions,
@@ -123,48 +135,79 @@ class ListScaffold extends StatelessWidget {
       // (Destinations, Events) get the drawer attached; sub-pages
       // reached by pushing (Place Details) just get a back arrow.
       drawer: showBackButton ? null : AppNavigationDrawer(),
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
-              child: Row(
+      body: Column(
+        children: [
+          // Brown header band with rounded bottom corners.
+          Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Colors.brown.shade600, Colors.brown.shade900],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(26),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.18),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(4, 6, 4, 16),
+                child: Row(
+                  children: [
+                    if (showBackButton)
+                      IconButton(
+                        icon: const Icon(Icons.arrow_back, color: Colors.white),
+                        onPressed: () => Navigator.pop(context),
+                      )
+                    else
+                      Builder(
+                        builder: (context) => IconButton(
+                          icon: const Icon(Icons.menu, color: Colors.white),
+                          onPressed: () => Scaffold.of(context).openDrawer(),
+                        ),
+                      ),
+                    Expanded(
+                      child: Text(
+                        title,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                          letterSpacing: 0.3,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 48),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: SafeArea(
+              top: false,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (showBackButton)
-                    IconButton(
-                      icon: Icon(Icons.arrow_back, color: context.primaryTextColor),
-                      onPressed: () => Navigator.pop(context),
-                    )
-                  else
-                    Builder(
-                      builder: (context) => IconButton(
-                        icon: Icon(Icons.menu, color: context.primaryTextColor),
-                        onPressed: () => Scaffold.of(context).openDrawer(),
-                      ),
-                    ),
-                  Expanded(
-                    child: Text(
-                      title,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: context.primaryTextColor,
-                      ),
-                    ),
+                  Expanded(child: body),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    child: NeedHelpLink(),
                   ),
-                  const SizedBox(width: 48),
                 ],
               ),
             ),
-            Expanded(child: body),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: NeedHelpLink(),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -283,7 +326,9 @@ class PlaceCard extends StatelessWidget {
     required this.icon,
     this.imageAsset,
     this.imageUrl,
-    this.starred = true,
+    this.starred = false,
+    this.ratingType,
+    this.ratingId,
     required this.onExplore,
   });
 
@@ -302,6 +347,12 @@ class PlaceCard extends StatelessWidget {
   /// [imageAsset] when both are provided.
   final String? imageUrl;
   final bool starred;
+
+  /// When both are set, a small rating badge (average stars) is shown on
+  /// the photo, taken live from the reviews. Places without reviews show
+  /// no badge, so a star always means "tourists rated this".
+  final String? ratingType;
+  final String? ratingId;
   final VoidCallback onExplore;
 
   @override
@@ -309,12 +360,12 @@ class PlaceCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: context.surfaceColor,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(18),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.08),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
+            color: Colors.black.withOpacity(0.10),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -327,63 +378,122 @@ class PlaceCard extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 _buildImage(),
-                if (starred)
-                  const Positioned(
-                    top: 6,
-                    left: 6,
-                    child: Icon(Icons.star, color: AppColors.starGold, size: 20),
+                // soft shade at the bottom of the photo
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: 40,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.transparent,
+                          Colors.black.withOpacity(0.35),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                if (ratingType != null && ratingId != null)
+                  PositionedDirectional(
+                    top: 8,
+                    end: 8,
+                    child: FavoriteStar(type: ratingType!, id: ratingId!),
+                  ),
+                if (ratingType != null && ratingId != null)
+                  PositionedDirectional(
+                    bottom: 8,
+                    start: 8,
+                    child: StreamBuilder<DatabaseEvent>(
+                      stream: reviewsRef(ratingType!, ratingId!).onValue,
+                      builder: (context, snap) {
+                        final stats = computeStats(snap.data?.snapshot.value);
+                        if (stats.count == 0) return const SizedBox.shrink();
+                        return Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.black54,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.star,
+                                  color: AppColors.starGold, size: 14),
+                              const SizedBox(width: 3),
+                              Text(
+                                stats.average.toStringAsFixed(1),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
                   ),
               ],
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
             child: Text(
               name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontWeight: FontWeight.bold,
-                fontSize: 13,
+                fontSize: 14.5,
                 color: context.primaryTextColor,
               ),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(8, 2, 8, 0),
+            padding: const EdgeInsets.fromLTRB(10, 3, 10, 0),
             child: Row(
               children: [
-                const Icon(Icons.location_on, size: 12, color: AppColors.pinMaroon),
+                const Icon(Icons.location_on, size: 13, color: AppColors.pinMaroon),
                 const SizedBox(width: 2),
                 Expanded(
                   child: Text(
                     location,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 10, color: AppColors.pinMaroon),
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.pinMaroon,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+            padding: const EdgeInsets.fromLTRB(10, 5, 10, 6),
             child: Text(
               description,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 10.5,
-                height: 1.2,
+                fontSize: 11.5,
+                height: 1.25,
                 color: context.secondaryTextColor,
               ),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+            padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
             child: SizedBox(
               width: double.infinity,
-              height: 30,
+              height: 34,
               child: ElevatedButton(
                 onPressed: onExplore,
                 style: ElevatedButton.styleFrom(
@@ -391,10 +501,13 @@ class PlaceCard extends StatelessWidget {
                   foregroundColor: Colors.white,
                   padding: EdgeInsets.zero,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                 ),
-                child: Text(tr('e_explore_more'), style: const TextStyle(fontSize: 11)),
+                child: Text(
+                  tr('e_explore_more'),
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                ),
               ),
             ),
           ),

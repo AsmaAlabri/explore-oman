@@ -7,6 +7,8 @@ import '../about_us.dart';
 import '../app_settings.dart';
 import '../all_feedback.dart';
 import '../chatbot.dart';
+import '../demo_page.dart';
+import '../favorites.dart';
 import '../qr_scanner.dart';
 import '../recommendations.dart';
 import '../events.dart';
@@ -87,11 +89,14 @@ class AppNavigationDrawer extends StatelessWidget {
     required VoidCallback onTap,
   }) {
     return ListTile(
-      leading: Icon(icon, color: Colors.brown),
+      dense: true,
+      visualDensity: const VisualDensity(vertical: -0.5),
+      leading: Icon(icon, color: Colors.brown[context.isDark ? 200 : 700]),
       title: Text(
         title,
         style: TextStyle(
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w600,
+          fontSize: 15,
           color: context.primaryTextColor,
         ),
       ),
@@ -117,17 +122,53 @@ class AppNavigationDrawer extends StatelessWidget {
           ListView(
             padding: EdgeInsets.zero,
             children: [
-              DrawerHeader(
-                decoration: const BoxDecoration(color: Colors.transparent),
-                child: Align(
-                  alignment: Alignment.topLeft,
-                  child: Icon(
-                    Icons.menu,
-                    size: 35,
-                    color: context.primaryTextColor,
+              Container(
+                padding: EdgeInsets.fromLTRB(
+                    20, MediaQuery.of(context).padding.top + 22, 20, 20),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [Colors.brown.shade600, Colors.brown.shade900],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: const BorderRadius.only(
+                    bottomRight: Radius.circular(28),
                   ),
                 ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.18),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.explore, color: Colors.white, size: 32),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Explore Oman',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      FirebaseAuth.instance.currentUser?.displayName?.isNotEmpty == true
+                          ? FirebaseAuth.instance.currentUser!.displayName!
+                          : (FirebaseAuth.instance.currentUser?.email ?? ''),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white70, fontSize: 13),
+                    ),
+                  ],
+                ),
               ),
+              const SizedBox(height: 8),
               _item(
                 context,
                 icon: Icons.home,
@@ -153,6 +194,18 @@ class AppNavigationDrawer extends StatelessWidget {
                 onTap: () => _openPage(context, const EventsPage()),
               ),
               _businessOwnerItem(context),
+              _item(
+                context,
+                icon: Icons.slideshow,
+                title: AppSettings.instance.isArabic ? 'عرض المراجعة' : 'Review Demo',
+                onTap: () => _openPage(context, const ReviewDemoPage()),
+              ),
+              _item(
+                context,
+                icon: Icons.star,
+                title: AppSettings.instance.isArabic ? 'المفضلة' : 'My Favourites',
+                onTap: () => _openPage(context, const FavoritesPage()),
+              ),
               _item(
                 context,
                 icon: Icons.auto_awesome,

@@ -1,6 +1,8 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import 'app_settings.dart';
+
 import 'firebase_error.dart';
 import 'l10n/app_strings.dart';
 
@@ -67,8 +69,17 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
     }
   }
 
+  // Rebuild this page when the language changes, so every text switches
+  // straight away (not only the toggle button itself).
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: AppSettings.instance,
+      builder: (context, _) => _buildPage(context),
+    );
+  }
+
+  Widget _buildPage(BuildContext context) {
     return Scaffold(
       body: Stack(
         fit: StackFit.expand,

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/events.dart';
+import 'package:flutter_application_1/events.dart';
 
 void main() {
   group('Manage Events - EventItem model', () {

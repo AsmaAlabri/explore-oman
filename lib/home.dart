@@ -5,6 +5,7 @@ import 'app_settings.dart';
 import 'chatbot.dart';
 import 'community_feedback.dart';
 import 'events.dart';
+import 'favorites.dart';
 import 'explore.dart';
 import 'l10n/app_strings.dart';
 import 'notifications.dart';
@@ -36,7 +37,7 @@ class HomePage extends StatelessWidget {
           _Tile(Icons.smart_toy, _t('Assistant', 'المساعد'), const AssistantPage()),
           _Tile(Icons.forum, _t('Community', 'المجتمع'), const CommunityFeedbackPage()),
           _Tile(Icons.notifications, _t('Notifications', 'الإشعارات'), const NotificationsPage()),
-          _Tile(Icons.info, _t('About Oman', 'عن عُمان'), const AboutOmanPage()),
+          _Tile(Icons.star, _t('Favourites', 'المفضلة'), const FavoritesPage()),
         ];
 
         return Scaffold(

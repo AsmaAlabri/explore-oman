@@ -11,6 +11,8 @@ import 'manage_businesses.dart';
 import 'manage_destinations.dart';
 import 'manage_events.dart';
 import 'manage_users.dart';
+import 'demo_page.dart';
+import 'qr_content.dart';
 import 'welcome.dart';
 
 /// Landing page for anyone who signs in through Admin Login. Lists
@@ -145,6 +147,26 @@ class _AdminHomePageState extends State<AdminHomePage> {
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const AnalyticsPage()),
+                ),
+              ),
+              _AdminTile(
+                icon: Icons.qr_code_2,
+                label: 'QR Codes',
+                subtitle: 'Landmarks for scanner & AR',
+                color: Colors.brown[700]!,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const ManageQrPage()),
+                ),
+              ),
+              _AdminTile(
+                icon: Icons.slideshow,
+                label: 'Review Demo',
+                subtitle: 'QR, AR & recommendations',
+                color: Colors.brown[800]!,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const ReviewDemoPage()),
                 ),
               ),
               _AdminTile(

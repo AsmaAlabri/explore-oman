@@ -361,12 +361,14 @@ class _ExplorePageState extends State<ExplorePage> {
                         maxCrossAxisExtent: 200,
                         mainAxisSpacing: 12,
                         crossAxisSpacing: 12,
-                        childAspectRatio: 0.65,
+                        childAspectRatio: 0.6,
                       ),
                       itemCount: filtered.length,
                       itemBuilder: (context, index) {
                         final place = filtered[index];
                         return PlaceCard(
+                          ratingType: 'destination',
+                          ratingId: place.id,
                           name: place.name(arabic),
                           location: place.location(arabic),
                           description: place.description(arabic),

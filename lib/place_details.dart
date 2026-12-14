@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'app_settings.dart';
 import 'event_reminders.dart';
+import 'favorites.dart';
 import 'feedback_page.dart';
 import 'l10n/app_strings.dart';
 import 'nearby_actions.dart';
@@ -131,77 +132,158 @@ class PlaceDetailsPage extends StatelessWidget {
                 id: trackId!,
                 name: trackName ?? name,
               ),
+            // Hero photo with the name written on it.
             ClipRRect(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(22),
               child: AspectRatio(
-                aspectRatio: 16 / 9,
-                child: _buildImage(),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(
-                    name,
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: context.primaryTextColor,
-                    ),
-                  ),
-                ),
-                Icon(Icons.grid_view_rounded, color: context.mutedTextColor),
-              ],
-            ),
-            const SizedBox(height: 10),
-            if (description != null)
-              Text(
-                description!,
-                style: TextStyle(
-                  fontSize: 14,
-                  height: 1.5,
-                  color: context.primaryTextColor,
-                ),
-              )
-            else
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: infoLines!
-                    .map(
-                      (line) => Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Text(
-                          '•  $line',
-                          style: TextStyle(
-                            fontSize: 14,
-                            height: 1.5,
-                            color: context.primaryTextColor,
+                aspectRatio: 16 / 10,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    _buildImage(),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      height: 130,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.transparent,
+                              Colors.black.withOpacity(0.75),
+                            ],
                           ),
                         ),
                       ),
-                    )
-                    .toList(),
+                    ),
+                    if (trackType != null && trackId != null)
+                      PositionedDirectional(
+                        top: 12,
+                        end: 12,
+                        child: FavoriteStar(type: trackType!, id: trackId!, size: 24),
+                      ),
+                    Positioned(
+                      left: 16,
+                      right: 16,
+                      bottom: 14,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 24,
+                              height: 1.15,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
+                          if (location != null && location!.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Row(
+                              children: [
+                                const Icon(Icons.location_on,
+                                    size: 16, color: Colors.white70),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: Text(
+                                    location!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                        fontSize: 14, color: Colors.white70),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            const SizedBox(height: 20),
-            const Divider(),
-            const SizedBox(height: 12),
+            ),
+            const SizedBox(height: 14),
+            // Description card.
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: context.surfaceColor,
+                borderRadius: BorderRadius.circular(18),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.07),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: description != null
+                  ? Text(
+                      description!,
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        height: 1.55,
+                        color: context.primaryTextColor,
+                      ),
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: infoLines!
+                          .map(
+                            (line) => Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 6),
+                                    child: Icon(Icons.circle,
+                                        size: 7, color: Colors.brown[400]),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      line,
+                                      style: TextStyle(
+                                        fontSize: 14.5,
+                                        height: 1.5,
+                                        color: context.primaryTextColor,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                          .toList(),
+                    ),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: ElevatedButton.icon(
+                onPressed: () => _openMap(context),
+                icon: const Icon(Icons.map_outlined),
+                label: Text(tr('view_on_map')),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.brown[700],
+                  foregroundColor: Colors.white,
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
             Row(
               children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => _openMap(context),
-                    icon: const Icon(Icons.map_outlined),
-                    label: Text(tr('view_on_map')),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: context.primaryTextColor,
-                      side: BorderSide(color: context.secondaryTextColor),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: () {
@@ -216,7 +298,20 @@ class PlaceDetailsPage extends StatelessWidget {
                     label: Text(tr('give_feedback')),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: context.primaryTextColor,
-                      side: BorderSide(color: context.secondaryTextColor),
+                      side: BorderSide(color: context.mutedTextColor),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _share,
+                    icon: const Icon(Icons.share_outlined),
+                    label: Text(tr('share')),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: context.primaryTextColor,
+                      side: BorderSide(color: context.mutedTextColor),
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                   ),
@@ -230,19 +325,6 @@ class PlaceDetailsPage extends StatelessWidget {
               ReminderButton(eventId: trackId!),
               const SizedBox(height: 12),
             ],
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: _share,
-                icon: const Icon(Icons.share_outlined),
-                label: Text(tr('share')),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: context.primaryTextColor,
-                  side: BorderSide(color: context.secondaryTextColor),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                ),
-              ),
-            ),
             if (trackType == 'event' && trackId != null)
               _EventDetailsCard(id: trackId!),
             if (trackType != null && trackId != null) ...[

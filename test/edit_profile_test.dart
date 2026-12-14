@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/profile_validators.dart';
+import 'package:flutter_application_1/profile_validators.dart';
 
 void main() {
   group('Edit Profile - name validation', () {

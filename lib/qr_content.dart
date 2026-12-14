@@ -30,6 +30,8 @@ class Landmark {
     this.yearAr = '',
     this.factsEn = const [],
     this.factsAr = const [],
+    this.imageAsset,
+    this.imageUrl,
   });
 
   final String id;
@@ -42,6 +44,23 @@ class Landmark {
   final String yearAr;
   final List<String> factsEn;
   final List<String> factsAr;
+  final String? imageAsset; // e.g. assets/destinations/nizwa_fort.jpg
+  final String? imageUrl;
+
+  /// Photo of the landmark. Falls back to the photos already in the app
+  /// for the three sample landmarks.
+  String? get photoAsset {
+    if (imageAsset != null && imageAsset!.isNotEmpty) return imageAsset;
+    switch (code.trim().toUpperCase()) {
+      case 'NIZWA01':
+        return 'assets/destinations/nizwa_fort.jpg';
+      case 'MOSQUE01':
+        return 'assets/destinations/sultan_qaboos_grand_mosque.jpg';
+      case 'HIKMAN01':
+        return 'assets/destinations/bar_al_hikman.jpg';
+    }
+    return null;
+  }
 
   String get payload => '$kQrPrefix$code';
   String name(bool ar) => ar && nameAr.isNotEmpty ? nameAr : nameEn;
@@ -59,6 +78,8 @@ class Landmark {
         'year_ar': yearAr,
         'facts_en': factsEn,
         'facts_ar': factsAr,
+        if (imageAsset != null) 'imageAsset': imageAsset,
+        if (imageUrl != null) 'imageUrl': imageUrl,
       };
 
   static List<String> _list(Object? v) =>
@@ -75,6 +96,8 @@ class Landmark {
         yearAr: m['year_ar']?.toString() ?? m['year_en']?.toString() ?? '',
         factsEn: _list(m['facts_en']),
         factsAr: _list(m['facts_ar']),
+        imageAsset: m['imageAsset']?.toString(),
+        imageUrl: m['imageUrl']?.toString(),
       );
 }
 
@@ -183,6 +206,41 @@ Future<int> seedSampleLandmarks() async {
 // ---------------------------------------------------------------------
 // Tourist: what a scanned code shows
 // ---------------------------------------------------------------------
+/// Photo of a landmark (asset, or network image, or nothing).
+class LandmarkPhoto extends StatelessWidget {
+  const LandmarkPhoto({
+    super.key,
+    required this.landmark,
+    this.height = 180,
+    this.radius = 16,
+  });
+
+  final Landmark landmark;
+  final double height;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget? img;
+    final asset = landmark.photoAsset;
+    if (asset != null) {
+      img = Image.asset(asset,
+          height: height,
+          width: double.infinity,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => const SizedBox.shrink());
+    } else if (landmark.imageUrl != null && landmark.imageUrl!.isNotEmpty) {
+      img = Image.network(landmark.imageUrl!,
+          height: height,
+          width: double.infinity,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => const SizedBox.shrink());
+    }
+    if (img == null) return const SizedBox.shrink();
+    return ClipRRect(borderRadius: BorderRadius.circular(radius), child: img);
+  }
+}
+
 class LandmarkInfoPage extends StatelessWidget {
   const LandmarkInfoPage({super.key, required this.landmark});
 
@@ -192,76 +250,162 @@ class LandmarkInfoPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final ar = AppSettings.instance.isArabic;
     final facts = landmark.facts(ar);
+    final hasPhoto =
+        landmark.photoAsset != null || (landmark.imageUrl ?? '').isNotEmpty;
     return ListScaffold(
       title: _t('Landmark', 'المعلم'),
       showBackButton: true,
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Colors.brown.shade400, Colors.brown.shade800],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+            // Hero: photo with the name written on top of it.
+            ClipRRect(
+              borderRadius: BorderRadius.circular(22),
+              child: SizedBox(
+                height: 240,
+                width: double.infinity,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Container(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [Colors.brown.shade400, Colors.brown.shade800],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                      ),
+                      child: const Icon(Icons.account_balance,
+                          color: Colors.white24, size: 90),
+                    ),
+                    if (hasPhoto)
+                      LandmarkPhoto(landmark: landmark, height: 240, radius: 0),
+                    Container(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Colors.transparent, Colors.black.withOpacity(0.78)],
+                          stops: const [0.4, 1],
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      left: 18,
+                      right: 18,
+                      bottom: 16,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (landmark.year(ar).isNotEmpty)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: Colors.amber,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(landmark.year(ar),
+                                  style: const TextStyle(
+                                      color: Colors.black87,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold)),
+                            ),
+                          const SizedBox(height: 8),
+                          Text(landmark.name(ar),
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 26,
+                                  fontWeight: FontWeight.bold,
+                                  height: 1.1)),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                borderRadius: BorderRadius.circular(18),
+              ),
+            ),
+            const SizedBox(height: 16),
+            // History card.
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: context.cardSurfaceColor,
+                borderRadius: BorderRadius.circular(20),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.account_balance, color: Colors.white70, size: 34),
+                  Row(children: [
+                    Icon(Icons.history_edu, color: Colors.brown[600]),
+                    const SizedBox(width: 8),
+                    Text(_t('History', 'التاريخ'),
+                        style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: context.primaryTextColor)),
+                  ]),
                   const SizedBox(height: 10),
-                  Text(landmark.name(ar),
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold)),
-                  if (landmark.year(ar).isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(landmark.year(ar),
-                        style: const TextStyle(color: Colors.white70, fontSize: 14)),
-                  ],
+                  Text(landmark.history(ar),
+                      style: TextStyle(
+                          fontSize: 15, height: 1.55, color: context.primaryTextColor)),
                 ],
               ),
             ),
-            const SizedBox(height: 18),
-            Text(_t('History', 'التاريخ'),
-                style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: context.primaryTextColor)),
-            const SizedBox(height: 6),
-            Text(landmark.history(ar),
-                style: TextStyle(
-                    fontSize: 15, height: 1.5, color: context.primaryTextColor)),
             if (facts.isNotEmpty) ...[
-              const SizedBox(height: 18),
-              Text(_t('Quick facts', 'معلومات سريعة'),
-                  style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: context.primaryTextColor)),
-              const SizedBox(height: 6),
-              for (final f in facts)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Icon(Icons.check_circle, size: 18, color: Colors.brown),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(f,
-                            style: TextStyle(
-                                fontSize: 14.5, color: context.primaryTextColor)),
-                      ),
-                    ],
-                  ),
+              const SizedBox(height: 14),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: context.cardSurfaceColor,
+                  borderRadius: BorderRadius.circular(20),
                 ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      Icon(Icons.lightbulb_outline, color: Colors.brown[600]),
+                      const SizedBox(width: 8),
+                      Text(_t('Quick facts', 'معلومات سريعة'),
+                          style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: context.primaryTextColor)),
+                    ]),
+                    const SizedBox(height: 10),
+                    for (var i = 0; i < facts.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 5),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            CircleAvatar(
+                              radius: 11,
+                              backgroundColor: Colors.brown[600],
+                              child: Text('${i + 1}',
+                                  style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold)),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(facts[i],
+                                  style: TextStyle(
+                                      fontSize: 14.5,
+                                      height: 1.4,
+                                      color: context.primaryTextColor)),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ],
           ],
         ),

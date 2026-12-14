@@ -184,8 +184,17 @@ class _RegisterPageState extends State<RegisterPage> {
     }
   }
 
+  // Rebuild this page when the language changes, so every text switches
+  // straight away (not only the toggle button itself).
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: AppSettings.instance,
+      builder: (context, _) => _buildPage(context),
+    );
+  }
+
+  Widget _buildPage(BuildContext context) {
     return Scaffold(
       body: Stack(
         fit: StackFit.expand,
