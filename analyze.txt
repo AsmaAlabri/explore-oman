@@ -1,0 +1,16 @@
+Analyzing explore-oman-main...                                  
+
+   info • The file name 'Analytics_page.dart' isn't a lower_case_with_underscores identifier • lib/Analytics_page.dart:1:1 • file_names
+   info • The file name 'Announcements.dart' isn't a lower_case_with_underscores identifier • lib/Announcements.dart:1:1 • file_names
+   info • The file name 'Business_report.dart' isn't a lower_case_with_underscores identifier • lib/Business_report.dart:1:1 • file_names
+   info • The file name 'Charts.dart' isn't a lower_case_with_underscores identifier • lib/Charts.dart:1:1 • file_names
+   info • The file name 'Manage_announcements.dart' isn't a lower_case_with_underscores identifier • lib/Manage_announcements.dart:1:1 • file_names
+   info • The file name 'Nearby_actions.dart' isn't a lower_case_with_underscores identifier • lib/Nearby_actions.dart:1:1 • file_names
+   info • The file name 'View_tracker.dart' isn't a lower_case_with_underscores identifier • lib/View_tracker.dart:1:1 • file_names
+   info • The private field _dests could be 'final' • lib/demo_page.dart:29:29 • prefer_final_fields
+   info • The import of 'package:firebase_core/firebase_core.dart' is unnecessary because all of the used elements are also provided by the import of 'package:firebase_auth/firebase_auth.dart' • lib/firebase_error.dart:3:8 • unnecessary_import
+   info • Don't use 'BuildContext's across async gaps • lib/login.dart:130:9 • use_build_context_synchronously
+   info • Unnecessary assignment of 'null' • lib/manage_events.dart:347:5 • unnecessary_null_aware_assignments
+   info • Unnecessary assignment of 'null' • lib/manage_events.dart:348:5 • unnecessary_null_aware_assignments
+   info • Unnecessary use of string interpolation • lib/qr_content.dart:437:28 • unnecessary_string_interpolations
+
