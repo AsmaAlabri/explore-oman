@@ -66,8 +66,8 @@ class Business {
   static Business fromMap(String id, Map<dynamic, dynamic> map) {
     return Business(
       id: id,
-      ownerId: map['ownerId']?.toString() ?? '',
-      ownerName: map['ownerName']?.toString() ?? '',
+      ownerId: map['OwnerId']?.toString() ?? '',
+      ownerName: map['OwnerName']?.toString() ?? '',
       name: map['name']?.toString() ?? '',
       location: map['location']?.toString() ?? '',
       description: map['description']?.toString() ?? '',
