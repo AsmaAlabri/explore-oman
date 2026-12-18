@@ -126,6 +126,7 @@ class _LoginPageState extends State<LoginPage> {
         return;
       }
 
+      if (!mounted) return;
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
