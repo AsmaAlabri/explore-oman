@@ -287,7 +287,7 @@ class _AssistantPageState extends State<AssistantPage> {
     final qt = _tokens(raw);
 
     if (q.isEmpty) {
-      return _Msg(false, _t('Please type a question.', 'يرجى كتابة سؤال.'));
+      return _Msg(false, _t('Please type a question.', 'يرجى كتابة السؤال.'));
     }
 
     // greetings / thanks
