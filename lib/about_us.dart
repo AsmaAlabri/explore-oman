@@ -43,7 +43,7 @@ class AboutUsPage extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 18),
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 4),
                   child: NeedHelpLink(),
