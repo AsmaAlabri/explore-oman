@@ -255,8 +255,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
                         },
                   child: isVerifying
                       ? const SizedBox(
-                          width: 18,
-                          height: 18,
+                          width: 19,
+                          height: 19,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : Text(tr('e_confirm')),
