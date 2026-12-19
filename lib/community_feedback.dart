@@ -66,8 +66,8 @@ class _CommunityFeedbackPageState extends State<CommunityFeedbackPage> {
         foregroundColor: Colors.white,
         centerTitle: true,
         title: Text(widget.adminMode
-            ? _t('All Feedback', 'جميع الآراء')
-            : _t('Community Feedback', 'آراء المجتمع')),
+            ? _t('All Feedbacks', 'جميع الآراء')
+            : _t('Community Feedbacks', 'آراء المجتمع')),
       ),
       body: Column(
         children: [
