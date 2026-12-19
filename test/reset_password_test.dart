@@ -14,7 +14,7 @@ void main() {
     );
   });
 
-  testWidgets('Empty old password validation', (WidgetTester tester) async {
+  testWidgets('Empty old Password validation', (WidgetTester tester) async {
     await tester.pumpWidget(const MaterialApp(home: ResetPasswordPage()));
 
     await tester.tap(find.widgetWithText(ElevatedButton, 'Reset Password'));
@@ -38,7 +38,7 @@ void main() {
     expect(find.text('Weak password'), findsOneWidget);
   });
 
-  testWidgets('New password must be different from old password', (
+  testWidgets('New password must be different from the old password', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(const MaterialApp(home: ResetPasswordPage()));
