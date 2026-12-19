@@ -19,7 +19,7 @@ String dayKey(DateTime d) {
 
 Future<void> trackView({
   required String type,
-  required String id,
+  required String Id,
   required String name,
 }) async {
   try {
@@ -28,7 +28,7 @@ Future<void> trackView({
 
     await ref.update({
       'type': type,
-      'id': id,
+      'id': Id,
       'name': name,
       'last': ServerValue.timestamp,
     });
@@ -60,12 +60,12 @@ class ViewTracker extends StatefulWidget {
   const ViewTracker({
     super.key,
     required this.type,
-    required this.id,
+    required this.Id,
     required this.name,
   });
 
   final String type;
-  final String id;
+  final String Id;
   final String name;
 
   @override
@@ -76,7 +76,7 @@ class _ViewTrackerState extends State<ViewTracker> {
   @override
   void initState() {
     super.initState();
-    trackView(type: widget.type, id: widget.id, name: widget.name);
+    trackView(type: widget.type, Id: widget.id, name: widget.name);
   }
 
   @override
