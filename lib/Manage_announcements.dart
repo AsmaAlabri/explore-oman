@@ -14,7 +14,7 @@ class ManageAnnouncementsPage extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(tr('d_ann_delete_qq')),
+        title: Text(tr('d_ann_delete_q')),
         content: Text(a.titleEn.isEmpty ? a.titleAr : a.titleEn),
         actions: [
           TextButton(
