@@ -1,7 +1,7 @@
 import 'package:firebase_database/firebase_database.dart';
 
 import 'app_settings.dart';
-import 'l10n/app_strings.dart'
+import 'l10n/app_strings.dart';
 
 /// An announcement posted by the admin (event update, new place, news).
 /// Stored in the 'announcements' Firebase node and shown to everyone on
