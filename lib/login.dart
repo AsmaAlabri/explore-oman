@@ -57,7 +57,7 @@ class _LoginPageState extends State<LoginPage> {
       if (user == null) {
         throw FirebaseAuthException(
           code: 'user-login-failed',
-          message: 'Firebase could not log in this account.',
+          message: 'Firebase could not log into this account.',
         );
       }
 
