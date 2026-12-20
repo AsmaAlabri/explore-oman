@@ -166,7 +166,7 @@ class MyApp extends StatelessWidget {
         return MaterialApp(
           debugShowCheckedModeBanner: false,
 
-          title: 'Explore Oman',
+          title: ' Explore Oman ',
 
           theme: _lightTheme,
           darkTheme: _darkTheme,
