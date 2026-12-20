@@ -255,7 +255,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                                     width: 24,
                                     height: 24,
                                     child: CircularProgressIndicator(
-                                      strokeWidth: 2,
+                                      strokeWidth: 3,
                                     ),
                                   )
                                   : Text(tr('reset_password_title')),
